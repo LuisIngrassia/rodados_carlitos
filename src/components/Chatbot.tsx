@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useState, useRef, useLayoutEffect, type FormEvent } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
@@ -51,6 +53,58 @@ export default function Chatbot() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const API_URL = (import.meta as any).env?.VITE_CHAT_API || 'https://n8n.18-233-39-96.sslip.io/webhook/76b1798f-676c-4b6a-acde-d06f76751459'
+  // Generate or retrieve a persistent NUMERIC session ID for the chat
+  const [sessionId] = useState<number>(() => {
+    try {
+      const key = 'rc_chat_session_id_num'
+      const existing = localStorage.getItem(key)
+      if (existing) return Number(existing)
+      // Create a safe numeric session id
+      const generated = Date.now() * 1000 + Math.floor(Math.random() * 1000)
+      localStorage.setItem(key, String(generated))
+      return generated
+    } catch {
+      // Fallback when localStorage is not available
+      return Date.now() * 1000 + Math.floor(Math.random() * 1000)
+    }
+  })
+
+  // Auto-scroll to the latest message
+  const endRef = useRef<HTMLDivElement | null>(null)
+  const scrollAreaRef = useRef<HTMLDivElement | null>(null)
+  const scrollToBottom = () => {
+    // Try ScrollArea viewport first (shadcn/radix uses an inner viewport element)
+    const viewport = scrollAreaRef.current?.querySelector('[data-radix-scroll-area-viewport]') as HTMLDivElement | null
+    if (viewport) {
+      // Force scroll to bottom reliably
+      const doScroll = () => {
+        viewport.scrollTop = viewport.scrollHeight
+        // Fallback smooth scroll
+        viewport.scrollTo({ top: viewport.scrollHeight, behavior: 'auto' })
+      }
+      doScroll()
+      // Try again on next frame and shortly after to catch late layout
+      requestAnimationFrame(doScroll)
+      setTimeout(doScroll, 50)
+      return
+    }
+    // Fallback to anchor scroll
+    endRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' })
+  }
+  useLayoutEffect(() => {
+    scrollToBottom()
+  }, [messages, isLoading])
+
+  // Ensure scroll to bottom when opening the chat
+  useLayoutEffect(() => {
+    if (isOpen) {
+      // Wait for the panel to render before scrolling
+      const id = setTimeout(() => {
+        scrollToBottom()
+      }, 0)
+      return () => clearTimeout(id)
+    }
+  }, [isOpen])
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -73,7 +127,7 @@ export default function Chatbot() {
             headers: {
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ message: userMessage.content }),
+            body: JSON.stringify({ text: userMessage.content, sessionId }),
           })
 
           if (!res.ok) {
@@ -85,7 +139,7 @@ export default function Chatbot() {
           const contentType = res.headers.get('content-type') || ''
           if (contentType.includes('application/json')) {
             const data = await res.json()
-            replyText = data.reply || data.message || JSON.stringify(data)
+            replyText = data.output ?? data.reply ?? data.message ?? JSON.stringify(data)
           } else {
             replyText = await res.text()
           }
@@ -135,7 +189,7 @@ export default function Chatbot() {
             <CardTitle className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <FaRobot />
-                <span>Asistente RodadosCarlitos</span>
+                <span>Pepe Ruedas</span>
               </div>
               <Button
                 variant="ghost"
@@ -149,9 +203,10 @@ export default function Chatbot() {
             </CardTitle>
           </CardHeader>
 
-          <CardContent className="flex-1 flex flex-col p-0">
-            <ScrollArea className="flex-1 p-4">
-              <div className="space-y-4">
+          <CardContent className="flex-1 flex flex-col p-0 min-h-0">
+            <div ref={scrollAreaRef} className="flex-1 min-h-0">
+              <ScrollArea className="h-full">
+                <div className="space-y-4 p-4">
                 {messages.map((message) => (
                   <div key={message.id} className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : ''}`}>
                     {message.role === 'assistant' && (
@@ -165,7 +220,13 @@ export default function Chatbot() {
                         message.role === 'user' ? 'bg-purple-600 text-white ml-auto' : 'bg-gray-100 text-gray-800'
                       }`}
                     >
-                      <div className="whitespace-pre-wrap text-sm">{message.content}</div>
+                      {message.role === 'assistant' ? (
+                        <div className="prose prose-sm prose-headings:mt-0 prose-p:my-2 prose-strong:font-semibold prose-ul:my-2 max-w-none">
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown>
+                        </div>
+                      ) : (
+                        <div className="whitespace-pre-wrap text-sm">{message.content}</div>
+                      )}
                     </div>
 
                     {message.role === 'user' && (
@@ -190,8 +251,11 @@ export default function Chatbot() {
                     </div>
                   </div>
                 )}
-              </div>
-            </ScrollArea>
+                {/* Anchor element to auto-scroll into view */}
+                <div ref={endRef} />
+                </div>
+              </ScrollArea>
+            </div>
 
             {messages.length <= 1 && quickQuestions.length > 0 && (
               <div className="p-4 border-t">
