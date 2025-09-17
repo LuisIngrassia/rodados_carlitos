@@ -1,28 +1,62 @@
 'use client'
 
 import * as React from 'react'
-import { OTPInput, OTPInputContext } from 'input-otp'
 import { MinusIcon } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 
+type SlotState = { char?: string; hasFakeCaret?: boolean; isActive?: boolean }
+type OTPContextValue = { slots: SlotState[] }
+export const OTPInputContext = React.createContext<OTPContextValue | null>(null)
+
+type LocalOTPInputProps = React.HTMLAttributes<HTMLDivElement> & {
+  value: string
+  onChange: (value: string) => void
+  maxLength: number
+  containerClassName?: string
+}
+
 function InputOTP({
   className,
   containerClassName,
+  value,
+  onChange,
+  maxLength,
   ...props
-}: React.ComponentProps<typeof OTPInput> & {
-  containerClassName?: string
-}) {
+}: LocalOTPInputProps) {
+  const inputRef = React.useRef<HTMLInputElement>(null)
+  const chars = Array.from({ length: maxLength }).map((_, i) => value[i] ?? '')
+  const [activeIndex, setActiveIndex] = React.useState(0)
+
+  const slots: SlotState[] = chars.map((char, i) => ({
+    char,
+    hasFakeCaret: activeIndex === i && !char,
+    isActive: activeIndex === i,
+  }))
+
   return (
-    <OTPInput
-      data-slot="input-otp"
-      containerClassName={cn(
-        'flex items-center gap-2 has-disabled:opacity-50',
-        containerClassName,
-      )}
-      className={cn('disabled:cursor-not-allowed', className)}
-      {...props}
-    />
+    <OTPInputContext.Provider value={{ slots }}>
+      <div
+        data-slot="input-otp"
+        className={cn('flex items-center gap-2 has-disabled:opacity-50', containerClassName)}
+      >
+        <input
+          ref={inputRef}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          value={value}
+          onChange={(e) => {
+            const v = e.target.value.replace(/\D/g, '').slice(0, maxLength)
+            onChange(v)
+            setActiveIndex(Math.min(v.length, maxLength - 1))
+          }}
+          onFocus={() => setActiveIndex(Math.min(value.length, maxLength - 1))}
+          className={cn('sr-only', className)}
+          {...props}
+        />
+        {props.children}
+      </div>
+    </OTPInputContext.Provider>
   )
 }
 

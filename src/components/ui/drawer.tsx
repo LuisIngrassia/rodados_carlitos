@@ -1,7 +1,38 @@
 'use client'
 
 import * as React from 'react'
-import { Drawer as DrawerPrimitive } from 'vaul'
+
+// Minimal local primitives to avoid external dependency on 'vaul'.
+const DrawerPrimitive = {
+  Root: ({ children, ...props }: React.ComponentProps<'div'>) => (
+    <div {...props}>{children}</div>
+  ),
+  Trigger: ({ children, ...props }: React.ComponentProps<'button'>) => (
+    <button type="button" {...props}>
+      {children}
+    </button>
+  ),
+  Portal: ({ children, ...props }: React.ComponentProps<'div'>) => (
+    <div {...props}>{children}</div>
+  ),
+  Close: ({ children, ...props }: React.ComponentProps<'button'>) => (
+    <button type="button" {...props}>
+      {children}
+    </button>
+  ),
+  Overlay: ({ children, ...props }: React.ComponentProps<'div'>) => (
+    <div {...props}>{children}</div>
+  ),
+  Content: ({ children, ...props }: React.ComponentProps<'div'>) => (
+    <div {...props}>{children}</div>
+  ),
+  Title: ({ children, ...props }: React.ComponentProps<'h3'>) => (
+    <h3 {...props}>{children}</h3>
+  ),
+  Description: ({ children, ...props }: React.ComponentProps<'p'>) => (
+    <p {...props}>{children}</p>
+  ),
+}
 
 import { cn } from '@/lib/utils'
 
