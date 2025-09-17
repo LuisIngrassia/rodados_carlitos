@@ -45,7 +45,7 @@ export default function Chatbot() {
       id: 'welcome',
       role: 'assistant',
       content:
-        '¡Hola! Soy tu asistente virtual de RodadosCarlitos. Estoy aquí para ayudarte a encontrar el auto perfecto. ¿En qué puedo ayudarte hoy?\n\n• Buscar autos por marca, modelo o precio\n• Información sobre financiamiento\n• Detalles sobre garantías\n• Agendar una cita para ver un vehículo\n• Responder cualquier pregunta sobre nuestros autos',
+        '¡Hola! Soy tu asistente virtual de RodadosCarlitos. Estoy aquí para ayudarte a encontrar el auto perfecto. ¿En qué puedo ayudarte hoy?\n\n• Buscar autos por marca, modelo o precio\n• Agendar una cita para ver un vehículo\n• Responder cualquier pregunta sobre nuestros autos',
     },
   ])
   const [isLoading, setIsLoading] = useState(false)
